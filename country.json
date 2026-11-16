@@ -1,0 +1,107 @@
+{
+    "tables": [
+        {
+            "schema": "",
+            "table": "com_sbt_bm_ucp_common_model_dictionary_Country",
+            "columns": [
+                {
+                    "name": "code",
+                    "data_type": "BIGINT",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "countryCode",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "CTL_ACTION",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "CTL_CSN",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "CTL_LOADING",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "CTL_VALIDFROM",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "friendshipMark",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "friendshipMark_short_foreign_key",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "globalKey",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "id",
+                    "data_type": "BIGINT",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "iso2Code",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "key",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "name",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "nameInEnglish",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "objectId",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                },
+                {
+                    "name": "oksm",
+                    "data_type": "STRING",
+                    "is_pk": false,
+                    "is_partition": false
+                }
+            ]
+        }
+    ],
+    "relations": []
+}
