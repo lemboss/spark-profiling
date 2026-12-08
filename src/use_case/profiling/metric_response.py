@@ -1,0 +1,34 @@
+"""Результат выполнения одной метрики."""
+
+from typing import final
+
+from domain.metrics.metric import Metric
+from domain.table_sample_percent import TableSamplePercent
+from immutable import immutable
+
+
+@final
+@immutable
+class MetricResponse:
+    """Хранит колонки и строки результата метрики."""
+
+    _metric: Metric
+    _columns: tuple[str, ...]
+    _rows: tuple[tuple[object, ...], ...]
+    _selection: tuple[str, ...] | TableSamplePercent
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_columns", tuple(self._columns))
+        object.__setattr__(self, "_rows", tuple(tuple(row) for row in self._rows))
+        if not self._columns:
+            raise ValueError("Metric response columns cannot be empty")
+        if any(len(row) != len(self._columns) for row in self._rows):
+            raise ValueError("Metric response row width does not match columns")
+
+    def value(self) -> object:
+        if len(self._columns) != 1 or len(self._rows) != 1:
+            raise ValueError("Metric response is not scalar")
+        return self._rows[0][0]
+
+    def selection(self) -> tuple[str, ...] | TableSamplePercent:
+        return self._selection

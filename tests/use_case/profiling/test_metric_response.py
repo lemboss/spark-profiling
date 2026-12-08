@@ -1,0 +1,110 @@
+from dataclasses import FrozenInstanceError
+from typing import final
+
+import pytest
+
+from domain.ast import AST
+from domain.attribute import Attribute, AttributeMetadata
+from domain.metrics.metric import Metric
+from domain.sql_identifier import SqlIdentifier
+from domain.table import Table
+from domain.table_sample_percent import TableSamplePercent
+from use_case.profiling.metric_response import MetricResponse
+
+
+@final
+class StubMetric:
+    """Подменяет метрику для изолированной проверки ответа."""
+
+    attribute: Attribute
+
+    def __init__(self, attribute: Attribute) -> None:
+        self.attribute = attribute
+
+    def is_allowed(self) -> bool:
+        return True
+
+    def ast(self) -> AST:
+        raise NotImplementedError
+
+
+def metric() -> Metric:
+    table = Table(SqlIdentifier("sales"), SqlIdentifier("orders"), (), ())
+    attribute = Attribute(
+        table,
+        AttributeMetadata(SqlIdentifier("amount"), "DECIMAL", False, False),
+    )
+    return StubMetric(attribute)
+
+
+def test_response_returns_scalar_value():
+    response = MetricResponse(metric(), ("amount_sum",), ((17,),), TableSamplePercent())
+
+    assert response.value() == 17, "scalar response did not return its value"
+
+
+def test_response_returns_none_scalar_value():
+    response = MetricResponse(
+        metric(), ("amount_min",), ((None,),), TableSamplePercent()
+    )
+
+    assert response.value() is None, "response did not preserve a NULL scalar"
+
+
+def test_response_rejects_composite_value():
+    response = MetricResponse(
+        metric(), ("p01", "p99"), ((1, 99),), TableSamplePercent()
+    )
+
+    with pytest.raises(ValueError, match="not scalar"):
+        response.value()
+
+
+def test_response_rejects_multiple_row_value():
+    response = MetricResponse(metric(), ("value",), ((1,), (2,)), TableSamplePercent())
+
+    with pytest.raises(ValueError, match="not scalar"):
+        response.value()
+
+
+def test_response_rejects_empty_row_value():
+    response = MetricResponse(metric(), ("value",), (), TableSamplePercent())
+
+    with pytest.raises(ValueError, match="not scalar"):
+        response.value()
+
+
+def test_response_rejects_empty_columns():
+    with pytest.raises(ValueError, match="columns"):
+        MetricResponse(metric(), (), (), TableSamplePercent())
+
+
+def test_response_rejects_row_with_wrong_width():
+    with pytest.raises(ValueError, match="width"):
+        MetricResponse(metric(), ("left", "right"), ((1,),), TableSamplePercent())
+
+
+def test_response_copies_input_collections():
+    columns = ["value"]
+    row = [17]
+    rows = [row]
+    response = MetricResponse(metric(), columns, rows, TableSamplePercent())
+    columns.append("other")
+    row[0] = 99
+    rows.clear()
+
+    assert response.value() == 17, "response retained mutable input collections"
+
+
+def test_response_is_immutable():
+    response = MetricResponse(metric(), ("value",), ((17,),), TableSamplePercent())
+
+    with pytest.raises(FrozenInstanceError):
+        response._rows = ()
+
+
+def test_response_preserves_selection():
+    selection = ("day",)
+    response = MetricResponse(metric(), ("value",), ((17,),), selection)
+
+    assert response.selection() is selection, "response did not preserve its selection"

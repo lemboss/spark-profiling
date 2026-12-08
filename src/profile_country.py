@@ -1,0 +1,102 @@
+"""Запускает профилирование случайных атрибутов таблицы стран."""
+
+import json
+from pathlib import Path
+from random import Random
+
+from domain.attribute import Attribute, AttributeMetadata
+from domain.metrics.metric import Metric
+from domain.metrics.null_count import NullCount
+from domain.metrics.unique_count import UniqueCount
+from domain.sql_identifier import SqlIdentifier
+from domain.table import Table
+from domain.table_sample_percent import TableSamplePercent
+from infrastructure.database.spark.session import PySparkSession
+from use_case.profiling import Profiling, SequentialProfiling
+from use_case.profiling.cache_layout import CacheLayout
+from use_case.profiling.engine import EngineError
+from use_case.profiling.metric_response import MetricResponse
+
+
+def country_metrics(randomizer: Random) -> tuple[NullCount | UniqueCount, ...]:
+    payload = json.loads(
+        (Path(__file__).parent.parent / "country.json").read_text(encoding="utf-8")
+    )
+    tables = payload["tables"]
+    if len(tables) != 1:
+        raise ValueError("country.json must contain exactly one table")
+    source = tables[0]
+    columns = source["columns"]
+    table = Table(
+        SqlIdentifier("global_temp"),
+        SqlIdentifier(source["table"]),
+        tuple(SqlIdentifier(column["name"]) for column in columns),
+        tuple(
+            SqlIdentifier(column["name"])
+            for column in columns
+            if column["is_partition"]
+        ),
+    )
+    attributes = tuple(
+        Attribute(
+            table,
+            AttributeMetadata(
+                SqlIdentifier(column["name"]),
+                column["data_type"],
+                column["is_pk"],
+                False,
+            ),
+        )
+        for column in columns
+    )
+    return tuple(
+        metric
+        for attribute in randomizer.sample(attributes, 3)
+        for metric in (NullCount(attribute), UniqueCount(attribute))
+    )
+
+
+def profile(
+    metrics: tuple[Metric, ...], profiling: Profiling
+) -> tuple[MetricResponse, ...]:
+    profiling.check(metrics)
+    asts = profiling.asts(metrics)
+    tables = tuple(dict.fromkeys(metric.attribute.table for metric in metrics))
+    layouts = profiling.layouts(tables)
+    mapping = dict(zip(tables, layouts, strict=True))
+    attempted: list[CacheLayout] = []
+    selections: dict[CacheLayout, tuple[str, ...] | TableSamplePercent] = {}
+    responses = []
+    try:
+        profiling.open()
+        for layout in layouts:
+            attempted.append(layout)
+            selections[layout] = profiling.cache(layout)
+        for metric, ast in zip(metrics, asts, strict=True):
+            layout = mapping[metric.attribute.table]
+            patched = profiling.patch(ast, layout)
+            responses.append(profiling.execute(metric, patched, selections[layout]))
+    except (EngineError, ValueError) as error:
+        profiling.failure(tuple(attempted), tuple(responses), error)
+    return profiling.result(tuple(attempted), tuple(responses))
+
+
+def main() -> None:
+    metrics = country_metrics(Random())
+    table = metrics[0].attribute.table
+    profiling = SequentialProfiling(
+        PySparkSession(
+            f"hdfs://localhost:9000/tables/{table.name.sql()}",
+            SqlIdentifier(table.name.sql()),
+        ),
+        MetricResponse,
+    )
+    responses = profile(metrics, profiling)
+    for offset in range(0, len(metrics), 2):
+        attribute = metrics[offset].attribute
+        print(f"{attribute.sql()} NULL_COUNT: {responses[offset].value()}")
+        print(f"{attribute.sql()} UNIQUE_COUNT: {responses[offset + 1].value()}")
+
+
+if __name__ == "__main__":
+    main()

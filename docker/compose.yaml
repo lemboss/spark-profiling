@@ -1,0 +1,125 @@
+name: profiling
+
+x-hadoop: &hadoop
+  image: ghcr.io/apache/hadoop:3.4.3
+  volumes:
+    - ./docker/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+    - ./docker/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+  networks:
+    - hadoop
+
+services:
+  hadoop-init:
+    <<: *hadoop
+    user: "0:0"
+    command:
+      - bash
+      - -c
+      - mkdir -p /data/name /data/data && chown -R 1000:100 /data/name /data/data
+    volumes:
+      - hadoop-name:/data/name
+      - hadoop-data:/data/data
+
+  namenode:
+    <<: *hadoop
+    command:
+      - hdfs
+      - namenode
+    environment:
+      ENSURE_NAMENODE_DIR: /data/name/current
+    ports:
+      - "9000:9000"
+      - "9870:9870"
+    volumes:
+      - ./docker/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - hadoop-name:/data/name
+    depends_on:
+      hadoop-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -report >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+  datanode:
+    <<: *hadoop
+    command:
+      - hdfs
+      - datanode
+    environment:
+      WAITFOR: namenode:9000
+      WAITFOR_TIMEOUT: "120"
+    ports:
+      - "9864:9864"
+      - "9866:9866"
+    volumes:
+      - ./docker/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - hadoop-data:/data/data
+    depends_on:
+      hadoop-init:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -report | grep -q '^Live datanodes (1):'"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+  spark-check:
+    image: spark:3.5.9
+    profiles:
+      - test
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[1]
+      - --conf
+      - spark.hadoop.fs.defaultFS=hdfs://namenode:9000
+      - --conf
+      - spark.hadoop.dfs.replication=1
+      - /opt/spark/work-dir/hdfs_check.py
+    volumes:
+      - ./docker/spark/hdfs_check.py:/opt/spark/work-dir/hdfs_check.py:ro
+    depends_on:
+      datanode:
+        condition: service_healthy
+    networks:
+      - hadoop
+
+  country-load:
+    image: spark:3.5.9
+    profiles:
+      - data
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[1]
+      - --conf
+      - spark.hadoop.fs.defaultFS=hdfs://namenode:9000
+      - --conf
+      - spark.hadoop.dfs.replication=1
+      - /opt/spark/work-dir/load_country.py
+    volumes:
+      - ./country.json:/opt/spark/work-dir/country.json:ro
+      - ./docker/spark/load_country.py:/opt/spark/work-dir/load_country.py:ro
+    depends_on:
+      datanode:
+        condition: service_healthy
+    networks:
+      - hadoop
+
+volumes:
+  hadoop-name:
+  hadoop-data:
+
+networks:
+  hadoop:
+    name: profiling-hadoop
