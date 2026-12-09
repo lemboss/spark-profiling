@@ -12,8 +12,8 @@ from pyspark.errors.exceptions.captured import (
     UnknownException as CapturedUnknownException,
 )
 
+from application.query_engine import EngineError, EngineMemoryError
 from immutable import immutable
-from use_case.profiling.engine import EngineError, EngineMemoryError
 
 
 @final

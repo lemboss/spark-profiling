@@ -3,8 +3,11 @@ from typing import Never, final
 
 import pytest
 
+from application.query_engine import EngineError
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
+from domain.cache_layout import CacheLayout
+from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
 from domain.partitions.partition import Partition
@@ -15,9 +18,6 @@ from domain.table import Table
 from domain.tablesample.table_sample_percent import TableSamplePercent
 from profile_country import country_metrics, profile
 from use_case.profiling import ProfilingError
-from use_case.profiling.cache_layout import CacheLayout
-from use_case.profiling.engine import EngineError
-from use_case.profiling.metric_response import MetricResponse
 
 
 @final

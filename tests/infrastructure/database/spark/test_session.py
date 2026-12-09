@@ -10,6 +10,8 @@ from pyspark.errors.exceptions.captured import (
 )
 from pyspark.sql import SparkSession
 
+from application.query_engine import EngineError, EngineMemoryError
+from domain.cache_layout import CacheLayout
 from domain.partitions.partition_patch import PartitionPatch
 from domain.partitions.partition_value import ExplicitPartitionValue
 from domain.partitions.partitions import Partitions
@@ -19,8 +21,6 @@ from domain.table_patch import TablePatch
 from domain.tablesample.table_sample_patch import TableSamplePatch
 from domain.tablesample.table_sample_percent import TableSamplePercent
 from infrastructure.database.spark.session import PySparkSession
-from use_case.profiling.cache_layout import CacheLayout
-from use_case.profiling.engine import EngineError, EngineMemoryError
 
 
 @final

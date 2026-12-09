@@ -1,8 +1,8 @@
 import pytest
 
+from application.query_engine import EngineMemoryError
 from infrastructure.database.spark import errors
 from infrastructure.database.spark.errors import PySparkErrors
-from use_case.profiling.engine import EngineMemoryError
 
 
 def test_errors_translate_python_memory_failure() -> None:

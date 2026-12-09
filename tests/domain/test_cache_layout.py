@@ -2,12 +2,12 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from domain.cache_layout import CacheLayout
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import ExplicitPartitionValue
 from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
-from use_case.profiling.cache_layout import CacheLayout
 
 
 def test_cache_layout_builds_cache_statement_with_attributes_in_order():

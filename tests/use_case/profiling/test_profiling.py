@@ -4,7 +4,10 @@ from typing import final
 import pytest
 from sqlglot import parse_one
 
+from application.query_engine import EngineError, EngineMemoryError, QueryResultProtocol
 from domain.ast import AST, SparkAST
+from domain.cache_layout import CacheLayout
+from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import ExplicitPartitionValue
@@ -13,10 +16,6 @@ from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 from domain.tablesample.table_sample_percent import TableSamplePercent
 from use_case.profiling import Profiling, ProfilingError, SequentialProfiling
-from use_case.profiling.cache_layout import CacheLayout
-from use_case.profiling.engine import EngineError, EngineMemoryError
-from use_case.profiling.metric_response import MetricResponse
-from use_case.profiling.query_result import QueryResultProtocol
 
 
 @final

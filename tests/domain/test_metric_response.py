@@ -5,6 +5,7 @@ import pytest
 
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
+from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import ExplicitPartitionValue
@@ -12,7 +13,6 @@ from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 from domain.tablesample.table_sample_percent import TableSamplePercent
-from use_case.profiling.metric_response import MetricResponse
 
 
 @final

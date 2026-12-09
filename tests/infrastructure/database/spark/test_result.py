@@ -3,8 +3,8 @@ from typing import final
 import pytest
 from pyspark.errors import PySparkException
 
+from application.query_engine import EngineError
 from infrastructure.database.spark.result import PySparkResult
-from use_case.profiling.engine import EngineError
 
 
 @final

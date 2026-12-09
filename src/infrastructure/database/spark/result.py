@@ -6,8 +6,8 @@ from py4j.protocol import Py4JError
 from pyspark.errors import PySparkException
 from pyspark.sql import DataFrame
 
+from application.query_engine import EngineError
 from immutable import immutable
-from use_case.profiling.engine import EngineError
 
 
 @final

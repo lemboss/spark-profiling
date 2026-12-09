@@ -10,11 +10,10 @@ from pyspark.errors.exceptions.captured import (
 )
 from pyspark.sql import SparkSession
 
+from application.query_engine import EngineError, QueryResultProtocol
 from domain.ast import AST
 from infrastructure.database.spark.errors import PySparkErrors
 from infrastructure.database.spark.result import PySparkResult
-from use_case.profiling.engine import EngineError
-from use_case.profiling.query_result import QueryResultProtocol
 
 
 @final

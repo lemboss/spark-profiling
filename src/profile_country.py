@@ -4,7 +4,10 @@ import json
 from pathlib import Path
 from random import Random
 
+from application.query_engine import EngineError
 from domain.attribute import Attribute, AttributeMetadata
+from domain.cache_layout import CacheLayout
+from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
 from domain.metrics.unique_count import UniqueCount
@@ -16,9 +19,6 @@ from domain.table import Table
 from domain.tablesample.table_sample_percent import TableSamplePercent
 from infrastructure.database.spark.session import PySparkSession
 from use_case.profiling import Profiling, SequentialProfiling
-from use_case.profiling.cache_layout import CacheLayout
-from use_case.profiling.engine import EngineError
-from use_case.profiling.metric_response import MetricResponse
 
 _YESTERDAY_PARTITION = YesterdayPartitionValue()
 

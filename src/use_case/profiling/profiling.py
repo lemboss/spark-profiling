@@ -3,7 +3,15 @@
 from typing import Never, Protocol, final
 from uuid import uuid4
 
+from application.query_engine import (
+    EngineError,
+    EngineMemoryError,
+    QueryEngine,
+    QueryResultProtocol,
+)
 from domain.ast import AST
+from domain.cache_layout import CacheLayout
+from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_patch import PartitionPatch
@@ -13,10 +21,6 @@ from domain.table_patch import TablePatch
 from domain.tablesample.table_sample_patch import TableSamplePatch
 from domain.tablesample.table_sample_percent import TableSamplePercent
 from immutable import immutable
-from use_case.profiling.cache_layout import CacheLayout
-from use_case.profiling.engine import EngineError, EngineMemoryError, EngineProtocol
-from use_case.profiling.metric_response import MetricResponse
-from use_case.profiling.query_result import QueryResultProtocol
 
 
 class Profiling(Protocol):
@@ -77,10 +81,10 @@ class ProfilingError(Exception):
 class SequentialProfiling:
     """Проверяет метрики, строит запросы и выполняет их по очереди."""
 
-    _session: EngineProtocol
+    _session: QueryEngine
     _response: type[MetricResponse]
 
-    def __init__(self, session: EngineProtocol, response: type[MetricResponse]) -> None:
+    def __init__(self, session: QueryEngine, response: type[MetricResponse]) -> None:
         object.__setattr__(self, "_session", session)
         object.__setattr__(self, "_response", response)
 
