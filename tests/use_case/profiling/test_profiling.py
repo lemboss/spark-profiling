@@ -4,10 +4,10 @@ from typing import final
 import pytest
 from sqlglot import parse_one
 
+from application.metric_response import MetricResponse
 from application.query_engine import EngineError, EngineMemoryError, QueryResultProtocol
 from domain.ast import AST, SparkAST
 from domain.cache_layout import CacheLayout
-from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import ExplicitPartitionValue

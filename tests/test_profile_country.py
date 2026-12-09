@@ -3,11 +3,11 @@ from typing import Never, final
 
 import pytest
 
+from application.metric_response import MetricResponse
 from application.query_engine import EngineError
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
 from domain.cache_layout import CacheLayout
-from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
 from domain.partitions.partition import Partition

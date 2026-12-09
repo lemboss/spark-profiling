@@ -3,9 +3,10 @@ from typing import final
 
 import pytest
 
+from application.metric_response import MetricResponse
+from application.query_engine import QueryResultProtocol
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
-from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import ExplicitPartitionValue
@@ -46,6 +47,12 @@ def metric() -> Metric:
         AttributeMetadata(SqlIdentifier("amount"), "DECIMAL", False, False),
     )
     return StubMetric(attribute)
+
+
+def test_response_inherits_query_result_protocol():
+    assert (
+        QueryResultProtocol in MetricResponse.__mro__
+    ), "metric response did not inherit query result protocol"
 
 
 def test_response_returns_scalar_value():

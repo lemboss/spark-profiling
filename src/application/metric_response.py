@@ -2,6 +2,7 @@
 
 from typing import final
 
+from application.query_engine import QueryResultProtocol
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.tablesample.table_sample_percent import TableSamplePercent
@@ -10,7 +11,7 @@ from immutable import immutable
 
 @final
 @immutable
-class MetricResponse:
+class MetricResponse(QueryResultProtocol):
     """Хранит колонки и строки результата метрики."""
 
     _metric: Metric

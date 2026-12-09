@@ -3,6 +3,7 @@
 from typing import Never, Protocol, final
 from uuid import uuid4
 
+from application.metric_response import MetricResponse
 from application.query_engine import (
     EngineError,
     EngineMemoryError,
@@ -11,7 +12,6 @@ from application.query_engine import (
 )
 from domain.ast import AST
 from domain.cache_layout import CacheLayout
-from domain.metric_response import MetricResponse
 from domain.metrics.metric import Metric
 from domain.partitions.partition import Partition
 from domain.partitions.partition_patch import PartitionPatch
