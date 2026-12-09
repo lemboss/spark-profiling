@@ -215,8 +215,8 @@ class MetricResponse:
 | `{COL}_STDDEV` | `base_statistics` | `data_type ∈ {TINYINT, SMALLINT, INT, INTEGER, BIGINT, FLOAT, DOUBLE, REAL, DECIMAL, NUMERIC}`; `is_system=False`; `is_pk=False`; имя не `ctl_*` и не оканчивается на `id`/`sid`/`guid` | `ROUND(STDDEV(value), 4)` | Код фиксирует округление | `profiling_sql/profiles.py:62-75` |
 | `{COL}_MIN`, `{COL}_MAX` (даты) | `base_statistics` | `data_type` начинается с `DATE` или `TIMESTAMP`; `is_system=False`; `is_pk=False`; имя не `ctl_*` и не оканчивается на `id`/`sid`/`guid` | `MIN(col)` / `MAX(col)` | Классификатор задаёт тип даты; генератор использует границы без CAST | `profiling_sql/metadata.py:81-90`; `profiling_sql/profiles.py:77-80` |
 | `{COL}_MIN`, `{COL}_MAX` (строка-дата) | `base_statistics` | `data_type ∈ {STRING, VARCHAR, CHAR, CHARACTER, TEXT, CLOB}`; `is_system=False`; `is_pk=False`; `name` оканчивается на `date`/`dttm`/`dt`/`time`/`timestamp`, не начинается с `ctl_` и не оканчивается на `id`/`sid`/`guid` | `MIN(CAST(col AS TIMESTAMP))` / `MAX(CAST(col AS TIMESTAMP))` | Суффиксы имени и ветка классификатора; генератор применяет CAST | `profiling_sql/metadata.py:12-14, 81-92`; `profiling_sql/profiles.py:81-84` |
-| `p01`, `p05`, `p25`, `p50`, `p75`, `p95`, `p99` | `numeric_statistics` | `data_type ∈ {TINYINT, SMALLINT, INT, INTEGER, BIGINT, FLOAT, DOUBLE, REAL, DECIMAL, NUMERIC}`; `is_pk=False`; имя не оканчивается на `id`/`sid`/`guid`; `is_system`: любой | Точки: `0.01`, `0.05`, `0.25`, `0.50`, `0.75`, `0.95`, `0.99`; `DECIMAL` и `NUMERIC` приводятся к `DOUBLE` | Документы определяют типы, приоритеты признаков, точки и CAST; отдельного генератора пока нет | `spec_raw.md:99, 105` |
-| `freq_count`, `rn_asc`, `rn_desc` | `frequency_analysis` | `data_type ∈ {STRING, VARCHAR, CHAR, CHARACTER, TEXT, CLOB, TINYINT, SMALLINT, INT, INTEGER, BIGINT}`; `is_system=False`; `is_pk=False`; имя не начинается с `ctl_`, не оканчивается на `id`/`sid`/`guid` и не оканчивается на `date`/`dttm`/`dt`/`time`/`timestamp` | `GROUP BY col, CAST(col AS STRING)` → `COUNT(*)` → `ROW_NUMBER`; `NULL` исключается; top-20 и bottom-20 | Rule 11 задаёт исключения; raw-спецификация — типы и SQL-алгоритм; отдельного генератора пока нет | `spec.md:31`; `spec_raw.md:40-44, 59-63, 101` |
+| `p01`, `p05`, `p25`, `p50`, `p75`, `p95`, `p99` | `numeric_statistics` | `data_type ∈ {TINYINT, SMALLINT, INT, INTEGER, BIGINT, FLOAT, DOUBLE, REAL, DECIMAL, NUMERIC}`; `is_pk=False`; имя не оканчивается на `id`/`sid`/`guid`; `is_system`: любой | Точки: `0.01`, `0.05`, `0.25`, `0.50`, `0.75`, `0.95`, `0.99`; `DECIMAL` и `NUMERIC` приводятся к `DOUBLE` | Реализовано доменной метрикой `Percentiles` | `src/domain/metrics/percentiles.py` |
+| `freq_count`, `rn_asc`, `rn_desc` | `frequency_analysis` | `data_type ∈ {STRING, VARCHAR, CHAR, CHARACTER, TEXT, CLOB, TINYINT, SMALLINT, INT, INTEGER, BIGINT}`; `is_system=False`; `is_pk=False`; имя не начинается с `ctl_`, не оканчивается на `id`/`sid`/`guid` и не оканчивается на `date`/`dttm`/`dt`/`time`/`timestamp` | `GROUP BY col, CAST(col AS STRING)` → `COUNT(*)` → `ROW_NUMBER`; `NULL` исключается; top-20 и bottom-20 | Реализовано доменной метрикой `Frequency` | `src/domain/metrics/frequency.py` |
 | `rows_total` | `integrity_checks` | `relations` не пуст; выбраны атрибуты из ≥2 таблиц; таблицы связаны прямым или транзитивным путём; `data_type`: любой | Число строк главной таблицы в проверке связей | Документы определяют условия включения и поле результата | `spec.md:29` |
 | `<alias>__<col>_null_count` | `integrity_checks` | `relations` не пуст; атрибут входит в выбранные поля или поля соединения; `data_type`: любой | Количество `NULL` в выбранных атрибутах и ключах соединения | Документы задают шаблон имени и состав атрибутов | `spec.md:29` |
 | `<alias>__<col>_duplicate_count` | `integrity_checks` | `relations` не пуст; атрибут является PK либо полем соединения; `data_type`: любой | `COUNT(*) - COUNT(DISTINCT col)` | Документы задают шаблон имени, область и формулу | `spec.md:29` |
@@ -287,8 +287,10 @@ src/
         table_sample_patch.py
         table_sample_percent.py
         metrics/
+            frequency.py
             metric.py
             null_count.py
+            percentiles.py
             unique_count.py
     use_case/profiling/
         cache_layout.py

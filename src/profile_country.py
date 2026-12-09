@@ -8,8 +8,10 @@ from application.query_engine import EngineError
 from domain.attribute import Attribute, AttributeMetadata
 from domain.cache_layout import CacheLayout
 from domain.metric_response import MetricResponse
+from domain.metrics.frequency import Frequency
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
+from domain.metrics.percentiles import Percentiles
 from domain.metrics.unique_count import UniqueCount
 from domain.partitions.partition import Partition
 from domain.partitions.partition_value import PartitionValue, YesterdayPartitionValue
@@ -26,7 +28,7 @@ _YESTERDAY_PARTITION = YesterdayPartitionValue()
 def country_metrics(
     randomizer: Random,
     partition: PartitionValue = _YESTERDAY_PARTITION,
-) -> tuple[NullCount | UniqueCount, ...]:
+) -> tuple[Metric, ...]:
     payload = json.loads(
         (Path(__file__).parent.parent / "country.json").read_text(encoding="utf-8")
     )
@@ -60,11 +62,13 @@ def country_metrics(
         )
         for column in columns
     )
-    return tuple(
-        metric
-        for attribute in randomizer.sample(attributes, 3)
-        for metric in (NullCount(attribute), UniqueCount(attribute))
-    )
+    metrics: list[Metric] = []
+    for attribute in randomizer.sample(attributes, 3):
+        metrics.extend((NullCount(attribute), UniqueCount(attribute)))
+        for metric in (Percentiles(attribute), Frequency(attribute)):
+            if metric.is_allowed():
+                metrics.append(metric)
+    return tuple(metrics)
 
 
 def profile(
@@ -100,10 +104,11 @@ def main() -> None:
         MetricResponse,
     )
     responses = profile(metrics, profiling)
-    for offset in range(0, len(metrics), 2):
-        attribute = metrics[offset].attribute
-        print(f"{attribute.sql()} NULL_COUNT: {responses[offset].value()}")
-        print(f"{attribute.sql()} UNIQUE_COUNT: {responses[offset + 1].value()}")
+    for metric, response in zip(metrics, responses, strict=True):
+        print(
+            f"{metric.attribute.sql()} {metric.name()}: "
+            f"columns={response.columns()} rows={response.rows()}"
+        )
 
 
 if __name__ == "__main__":

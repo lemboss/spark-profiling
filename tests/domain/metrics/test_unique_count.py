@@ -64,6 +64,12 @@ def test_unique_count_ast_reads_one_source():
     ), "UniqueCount read multiple sources"
 
 
+def test_unique_count_has_metric_name():
+    metric = UniqueCount(attribute("amount", False, False))
+
+    assert metric.name() == "unique_count", "UniqueCount returned an unexpected name"
+
+
 def test_unique_count_rejects_ast_for_disallowed_attribute():
     metric = UniqueCount(attribute("amount", False, True))
 

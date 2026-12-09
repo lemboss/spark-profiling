@@ -72,6 +72,66 @@ def test_attribute_rejects_empty_data_type():
         attribute("amount", " ", False, False)
 
 
+@pytest.mark.parametrize(
+    "data_type",
+    (
+        "tinyint",
+        "SMALLINT",
+        "INT",
+        "INTEGER",
+        "BIGINT",
+        "FLOAT",
+        "DOUBLE",
+        "REAL",
+        " decimal(12, 2) ",
+        "NUMERIC(18, 4)",
+    ),
+)
+def test_attribute_classifies_normalized_numeric_types(data_type: str):
+    source = attribute("amount", data_type, False, False)
+
+    assert source.numeric(), "attribute did not classify a normalized numeric type"
+
+
+@pytest.mark.parametrize("data_type", ("DECIMAL(12, 2)", " numeric(18, 4) "))
+def test_attribute_classifies_decimal_types(data_type: str):
+    source = attribute("amount", data_type, False, False)
+
+    assert source.decimal(), "attribute did not classify a decimal type"
+
+
+@pytest.mark.parametrize(
+    "data_type",
+    (
+        "STRING",
+        "VARCHAR(40)",
+        "CHAR",
+        "CHARACTER",
+        "TEXT",
+        "CLOB",
+        "TINYINT",
+        "SMALLINT",
+        "INT",
+        "INTEGER",
+        "BIGINT",
+    ),
+)
+def test_attribute_classifies_discrete_types(data_type: str):
+    source = attribute("status", data_type, False, False)
+
+    assert source.discrete(), "attribute did not classify a discrete type"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ("report_date", "loadedDttm", "event_DT", "startTime", "createdTimestamp"),
+)
+def test_attribute_classifies_date_names_case_insensitively(name: str):
+    source = attribute(name, "STRING", False, False)
+
+    assert source.dated(), "attribute did not classify a date name"
+
+
 def test_attribute_is_immutable():
     source = attribute("amount", "DECIMAL(12, 2)", False, False)
 

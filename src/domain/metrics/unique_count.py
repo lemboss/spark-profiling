@@ -19,6 +19,9 @@ class UniqueCount:
     def is_allowed(self) -> bool:
         return not self.attribute.technical()
 
+    def name(self) -> str:
+        return "unique_count"
+
     def ast(self) -> AST:
         if not self.is_allowed():
             table = self.attribute.table

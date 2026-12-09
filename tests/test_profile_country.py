@@ -177,19 +177,21 @@ def test_profile_reuses_each_table_selection_for_its_metrics() -> None:
     ), "profile did not share selections only within each table"
 
 
-def test_country_metrics_sample_three_attributes_in_null_unique_order() -> None:
-    metrics = country_metrics(Random(0))
-    names = tuple(metric.attribute.sql() for metric in metrics)
-    labels = tuple(
-        "NULL_COUNT" if "_NULL_COUNT" in metric.ast().sql() else "UNIQUE_COUNT"
-        for metric in metrics
-    )
+def test_country_metrics_add_allowed_metrics_after_base_pair() -> None:
+    metrics = country_metrics(Random(15))
 
-    assert (
-        names[::2] == names[1::2]
-        and len(set(names[::2])) == 3
-        and labels == ("NULL_COUNT", "UNIQUE_COUNT") * 3
-    ), "metrics were not three unique null and unique pairs"
+    assert tuple((metric.attribute.sql(), metric.name()) for metric in metrics) == (
+        ("friendshipMark", "null_count"),
+        ("friendshipMark", "unique_count"),
+        ("friendshipMark", "frequency"),
+        ("code", "null_count"),
+        ("code", "unique_count"),
+        ("code", "percentiles"),
+        ("code", "frequency"),
+        ("globalKey", "null_count"),
+        ("globalKey", "unique_count"),
+        ("globalKey", "frequency"),
+    ), "country metrics did not preserve the expected per-attribute order"
 
 
 def test_country_metrics_include_technical_columns_as_disallowed() -> None:

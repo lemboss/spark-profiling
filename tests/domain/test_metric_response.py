@@ -27,6 +27,9 @@ class StubMetric:
     def is_allowed(self) -> bool:
         return True
 
+    def name(self) -> str:
+        return "stub"
+
     def ast(self) -> AST:
         raise NotImplementedError
 
@@ -122,3 +125,17 @@ def test_response_preserves_selection():
     assert response.selection() == Partition(
         SqlIdentifier("business_day"), "2024-01-02"
     ), "response did not preserve its selection"
+
+
+def test_response_exposes_immutable_columns_and_rows():
+    response = MetricResponse(
+        metric(),
+        ("value", "freq_count"),
+        (("active", 17),),
+        TableSamplePercent(),
+    )
+
+    assert (response.columns(), response.rows()) == (
+        ("value", "freq_count"),
+        (("active", 17),),
+    ), "response did not expose its immutable tabular result"

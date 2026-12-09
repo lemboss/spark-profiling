@@ -67,6 +67,12 @@ def test_null_count_ast_reads_one_source():
     ), "NullCount read other than one source"
 
 
+def test_null_count_has_metric_name():
+    metric = NullCount(attribute("amount", False, False))
+
+    assert metric.name() == "null_count", "NullCount returned an unexpected name"
+
+
 def test_null_count_ast_rejects_system_attribute():
     metric = NullCount(attribute("amount", False, True))
 

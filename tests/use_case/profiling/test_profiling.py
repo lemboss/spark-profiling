@@ -77,6 +77,9 @@ class ProbeMetric:
         self._events.append(f"check:{self._name}")
         return self._allowed
 
+    def name(self) -> str:
+        return self._name
+
     def ast(self) -> AST:
         self._events.append(f"ast:{self._name}")
         return SparkAST(parse_one("SELECT id FROM sales.orders", read="spark"))
@@ -95,6 +98,9 @@ class BrokenMetric:
 
     def is_allowed(self) -> bool:
         return True
+
+    def name(self) -> str:
+        return "broken"
 
     def ast(self) -> AST:
         self._events.append("ast:broken")

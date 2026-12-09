@@ -31,5 +31,11 @@ class MetricResponse:
             raise ValueError("Metric response is not scalar")
         return self._rows[0][0]
 
+    def columns(self) -> tuple[str, ...]:
+        return self._columns
+
+    def rows(self) -> tuple[tuple[object, ...], ...]:
+        return self._rows
+
     def selection(self) -> Partition | TableSamplePercent:
         return self._selection
