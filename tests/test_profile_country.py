@@ -7,9 +7,12 @@ from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
+from domain.partitions.partition import Partition
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from profile_country import country_metrics, profile
 from use_case.profiling import ProfilingError
 from use_case.profiling.cache_layout import CacheLayout
@@ -25,8 +28,8 @@ class RecordingProfiling:
     cache_failure: bool
     events: list[str]
     _layouts: tuple[CacheLayout, ...]
-    selections: dict[str, TableSamplePercent]
-    executed_selections: list[TableSamplePercent]
+    selections: dict[str, Partition | TableSamplePercent]
+    executed_selections: list[Partition | TableSamplePercent]
 
     def __init__(self, metrics: tuple[Metric, ...], cache_failure: bool) -> None:
         self.metrics = metrics
@@ -54,7 +57,7 @@ class RecordingProfiling:
     def open(self) -> None:
         self.events.append("open")
 
-    def cache(self, layout: CacheLayout) -> tuple[str, ...] | TableSamplePercent:
+    def cache(self, layout: CacheLayout) -> Partition | TableSamplePercent:
         self.events.append(f"cache:{layout.name().sql()}")
         if self.cache_failure:
             raise EngineError("cache failed")
@@ -70,7 +73,7 @@ class RecordingProfiling:
         self,
         metric: Metric,
         ast: AST,
-        selection: tuple[str, ...] | TableSamplePercent,
+        selection: Partition | TableSamplePercent,
     ) -> MetricResponse:
         self.events.append(f"execute:{metric.attribute.table.name.sql()}")
         self.executed_selections.append(selection)
@@ -97,10 +100,10 @@ class RecordingProfiling:
 
 def country_metric(table_name: str) -> NullCount:
     table = Table(
-        SqlIdentifier("global_temp"),
+        SqlIdentifier("default"),
         SqlIdentifier(table_name),
         (SqlIdentifier("code"),),
-        (),
+        Partitions((), ExplicitPartitionValue("unused")),
     )
     return NullCount(
         Attribute(
@@ -207,9 +210,9 @@ def test_country_metrics_build_table_from_country_metadata() -> None:
     assert (
         table.sql(),
         tuple(attribute.sql() for attribute in table.attributes),
-        tuple(partition.sql() for partition in table.partitions),
+        tuple(partition.sql() for partition in table.partitions.columns()),
     ) == (
-        "global_temp.com_sbt_bm_ucp_common_model_dictionary_Country",
+        "default.com_sbt_bm_ucp_common_model_dictionary_Country",
         (
             "code",
             "countryCode",

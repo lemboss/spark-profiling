@@ -5,6 +5,7 @@ from typing import final
 from sqlglot import exp
 
 from domain.ast import AST, SparkAST
+from domain.partitions.partition import Partition
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 from immutable import immutable
@@ -24,6 +25,12 @@ class CacheLayout:
 
     def name(self) -> SqlIdentifier:
         return self._name
+
+    def partitioned(self) -> bool:
+        return self._table.partitions.partitioned()
+
+    def partition(self) -> Partition:
+        return self._table.partitions.selection()
 
     def ast(self) -> AST:
         query = exp.Select(

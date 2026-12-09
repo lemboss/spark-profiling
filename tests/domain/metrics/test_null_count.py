@@ -6,6 +6,8 @@ from sqlglot import exp, parse_one
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
 from domain.metrics.null_count import NullCount
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 
@@ -16,7 +18,7 @@ def attribute(name: str, is_pk: bool, is_system: bool) -> Attribute:
         SqlIdentifier("sales"),
         SqlIdentifier("orders"),
         (identifier,),
-        (),
+        Partitions((), ExplicitPartitionValue("unused")),
     )
     metadata = AttributeMetadata(identifier, "STRING", is_pk, is_system)
     return Attribute(table, metadata)

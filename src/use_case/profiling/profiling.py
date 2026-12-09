@@ -5,11 +5,13 @@ from uuid import uuid4
 
 from domain.ast import AST
 from domain.metrics.metric import Metric
+from domain.partitions.partition import Partition
+from domain.partitions.partition_patch import PartitionPatch
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 from domain.table_patch import TablePatch
-from domain.table_sample_patch import TableSamplePatch
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_patch import TableSamplePatch
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from immutable import immutable
 from use_case.profiling.cache_layout import CacheLayout
 from use_case.profiling.engine import EngineError, EngineMemoryError, EngineProtocol
@@ -30,12 +32,12 @@ class Profiling(Protocol):
         self,
         metric: Metric,
         ast: AST,
-        selection: tuple[str, ...] | TableSamplePercent,
+        selection: Partition | TableSamplePercent,
     ) -> MetricResponse: ...
 
     def layouts(self, tables: tuple[Table, ...]) -> tuple[CacheLayout, ...]: ...
 
-    def cache(self, layout: CacheLayout) -> tuple[str, ...] | TableSamplePercent: ...
+    def cache(self, layout: CacheLayout) -> Partition | TableSamplePercent: ...
 
     def patch(self, ast: AST, layout: CacheLayout) -> AST: ...
 
@@ -97,7 +99,7 @@ class SequentialProfiling:
         self,
         metric: Metric,
         ast: AST,
-        selection: tuple[str, ...] | TableSamplePercent,
+        selection: Partition | TableSamplePercent,
     ) -> MetricResponse:
         result: QueryResultProtocol = self._session.execute(ast)
         return self._response(metric, result.columns(), result.rows(), selection)
@@ -110,7 +112,11 @@ class SequentialProfiling:
             for table in dict.fromkeys(tables)
         )
 
-    def cache(self, layout: CacheLayout) -> tuple[str, ...] | TableSamplePercent:
+    def cache(self, layout: CacheLayout) -> Partition | TableSamplePercent:
+        if layout.partitioned():
+            selection = layout.partition()
+            self._session.execute(PartitionPatch(layout.ast(), selection).ast())
+            return selection
         percent = TableSamplePercent()
         for attempt in range(10):
             try:

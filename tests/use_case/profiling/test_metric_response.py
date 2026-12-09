@@ -6,9 +6,12 @@ import pytest
 from domain.ast import AST
 from domain.attribute import Attribute, AttributeMetadata
 from domain.metrics.metric import Metric
+from domain.partitions.partition import Partition
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from use_case.profiling.metric_response import MetricResponse
 
 
@@ -29,7 +32,12 @@ class StubMetric:
 
 
 def metric() -> Metric:
-    table = Table(SqlIdentifier("sales"), SqlIdentifier("orders"), (), ())
+    table = Table(
+        SqlIdentifier("sales"),
+        SqlIdentifier("orders"),
+        (),
+        Partitions((), ExplicitPartitionValue("unused")),
+    )
     attribute = Attribute(
         table,
         AttributeMetadata(SqlIdentifier("amount"), "DECIMAL", False, False),
@@ -104,7 +112,13 @@ def test_response_is_immutable():
 
 
 def test_response_preserves_selection():
-    selection = ("day",)
-    response = MetricResponse(metric(), ("value",), ((17,),), selection)
+    response = MetricResponse(
+        metric(),
+        ("value",),
+        ((17,),),
+        Partition(SqlIdentifier("business_day"), "2024-01-02"),
+    )
 
-    assert response.selection() is selection, "response did not preserve its selection"
+    assert response.selection() == Partition(
+        SqlIdentifier("business_day"), "2024-01-02"
+    ), "response did not preserve its selection"

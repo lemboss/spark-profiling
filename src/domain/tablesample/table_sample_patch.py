@@ -5,7 +5,7 @@ from typing import final
 from sqlglot import exp, parse_one
 
 from domain.ast import AST, SparkAST
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from immutable import immutable
 
 

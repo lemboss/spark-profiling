@@ -8,17 +8,25 @@ from domain.attribute import Attribute, AttributeMetadata
 from domain.metrics.metric import Metric
 from domain.metrics.null_count import NullCount
 from domain.metrics.unique_count import UniqueCount
+from domain.partitions.partition import Partition
+from domain.partitions.partition_value import PartitionValue, YesterdayPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from infrastructure.database.spark.session import PySparkSession
 from use_case.profiling import Profiling, SequentialProfiling
 from use_case.profiling.cache_layout import CacheLayout
 from use_case.profiling.engine import EngineError
 from use_case.profiling.metric_response import MetricResponse
 
+_YESTERDAY_PARTITION = YesterdayPartitionValue()
 
-def country_metrics(randomizer: Random) -> tuple[NullCount | UniqueCount, ...]:
+
+def country_metrics(
+    randomizer: Random,
+    partition: PartitionValue = _YESTERDAY_PARTITION,
+) -> tuple[NullCount | UniqueCount, ...]:
     payload = json.loads(
         (Path(__file__).parent.parent / "country.json").read_text(encoding="utf-8")
     )
@@ -28,13 +36,16 @@ def country_metrics(randomizer: Random) -> tuple[NullCount | UniqueCount, ...]:
     source = tables[0]
     columns = source["columns"]
     table = Table(
-        SqlIdentifier("global_temp"),
+        SqlIdentifier(source["schema"]),
         SqlIdentifier(source["table"]),
         tuple(SqlIdentifier(column["name"]) for column in columns),
-        tuple(
-            SqlIdentifier(column["name"])
-            for column in columns
-            if column["is_partition"]
+        Partitions(
+            tuple(
+                SqlIdentifier(column["name"])
+                for column in columns
+                if column["is_partition"]
+            ),
+            partition,
         ),
     )
     attributes = tuple(
@@ -65,7 +76,7 @@ def profile(
     layouts = profiling.layouts(tables)
     mapping = dict(zip(tables, layouts, strict=True))
     attempted: list[CacheLayout] = []
-    selections: dict[CacheLayout, tuple[str, ...] | TableSamplePercent] = {}
+    selections: dict[CacheLayout, Partition | TableSamplePercent] = {}
     responses = []
     try:
         profiling.open()
@@ -85,10 +96,7 @@ def main() -> None:
     metrics = country_metrics(Random())
     table = metrics[0].attribute.table
     profiling = SequentialProfiling(
-        PySparkSession(
-            f"hdfs://localhost:9000/tables/{table.name.sql()}",
-            SqlIdentifier(table.name.sql()),
-        ),
+        PySparkSession(table.sql()),
         MetricResponse,
     )
     responses = profile(metrics, profiling)

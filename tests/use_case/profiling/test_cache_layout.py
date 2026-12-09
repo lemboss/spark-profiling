@@ -2,6 +2,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from domain.partitions.partition import Partition
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 from use_case.profiling.cache_layout import CacheLayout
@@ -13,7 +16,7 @@ def test_cache_layout_builds_cache_statement_with_attributes_in_order():
             SqlIdentifier("sales"),
             SqlIdentifier("orders"),
             (SqlIdentifier("id"), SqlIdentifier("amount")),
-            (),
+            Partitions((), ExplicitPartitionValue("2024-01-02")),
         ),
         SqlIdentifier("cache_orders"),
     )
@@ -27,7 +30,10 @@ def test_cache_layout_builds_cache_statement_with_attributes_in_order():
 def test_cache_layout_builds_uncache_statement():
     layout = CacheLayout(
         Table(
-            SqlIdentifier("sales"), SqlIdentifier("orders"), (SqlIdentifier("id"),), ()
+            SqlIdentifier("sales"),
+            SqlIdentifier("orders"),
+            (SqlIdentifier("id"),),
+            Partitions((), ExplicitPartitionValue("2024-01-02")),
         ),
         SqlIdentifier("cache_orders"),
     )
@@ -40,7 +46,12 @@ def test_cache_layout_builds_uncache_statement():
 def test_cache_layout_rejects_empty_attributes():
     with pytest.raises(ValueError) as error:
         CacheLayout(
-            Table(SqlIdentifier("sales"), SqlIdentifier("orders"), (), ()),
+            Table(
+                SqlIdentifier("sales"),
+                SqlIdentifier("orders"),
+                (),
+                Partitions((), ExplicitPartitionValue("2024-01-02")),
+            ),
             SqlIdentifier("cache_orders"),
         )
 
@@ -52,7 +63,10 @@ def test_cache_layout_rejects_empty_attributes():
 def test_cache_layout_is_immutable():
     layout = CacheLayout(
         Table(
-            SqlIdentifier("sales"), SqlIdentifier("orders"), (SqlIdentifier("id"),), ()
+            SqlIdentifier("sales"),
+            SqlIdentifier("orders"),
+            (SqlIdentifier("id"),),
+            Partitions((), ExplicitPartitionValue("2024-01-02")),
         ),
         SqlIdentifier("cache_orders"),
     )
@@ -61,3 +75,20 @@ def test_cache_layout_is_immutable():
         layout._name = SqlIdentifier("changed")
 
     assert "cannot assign" in str(error.value), "Cache layout allowed mutation"
+
+
+def test_cache_layout_delegates_partition_selection():
+    column = SqlIdentifier("business_day")
+    layout = CacheLayout(
+        Table(
+            SqlIdentifier("sales"),
+            SqlIdentifier("orders"),
+            (SqlIdentifier("id"),),
+            Partitions((column,), ExplicitPartitionValue("2024-01-02")),
+        ),
+        SqlIdentifier("cache_orders"),
+    )
+
+    assert layout.partitioned() and layout.partition() == Partition(
+        column, "2024-01-02"
+    ), "cache layout did not delegate partition selection"

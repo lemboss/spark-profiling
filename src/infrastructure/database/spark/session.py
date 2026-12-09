@@ -1,38 +1,31 @@
-"""Выполняет SQL метрик в локальной Spark-сессии поверх Parquet."""
+"""Выполняет SQL метрик в локальной Spark-сессии."""
 
 from typing import final
 
-from py4j.java_gateway import JavaObject
 from py4j.protocol import Py4JError, Py4JJavaError
 from pyspark.errors import PySparkException
 from pyspark.errors import UnknownException as PySparkUnknownException
-from pyspark.errors.exceptions.captured import (
-    CapturedException,
-)
 from pyspark.errors.exceptions.captured import (
     UnknownException as CapturedUnknownException,
 )
 from pyspark.sql import SparkSession
 
 from domain.ast import AST
-from domain.sql_identifier import SqlIdentifier
+from infrastructure.database.spark.errors import PySparkErrors
 from infrastructure.database.spark.result import PySparkResult
-from use_case.profiling.engine import EngineError, EngineMemoryError
+from use_case.profiling.engine import EngineError
 from use_case.profiling.query_result import QueryResultProtocol
 
 
 @final
 class PySparkSession:
-    """Открывает локальную Spark-сессию и предоставляет Parquet как global temp view."""
+    """Открывает локальную Spark-сессию и выполняет SQL над таблицами."""
 
-    _JAVA_MEMORY = "java.lang.OutOfMemoryError"
     _source: str
-    _view: SqlIdentifier
     _sessions: list[SparkSession]
 
-    def __init__(self, source: str, view: SqlIdentifier) -> None:
+    def __init__(self, source: str) -> None:
         self._source = source
-        self._view = view
         self._sessions = []
 
     def open(self) -> None:
@@ -46,13 +39,8 @@ class PySparkSession:
                 .getOrCreate()
             )
             self._sessions.append(session)
-            session.read.parquet(self._source).createOrReplaceGlobalTempView(
-                self._view.sql()
-            )
         except (PySparkException, Py4JError) as error:
-            raise EngineError(
-                f"Could not open Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).open(error)
 
     def execute(self, ast: AST) -> QueryResultProtocol:
         if not self._sessions:
@@ -60,53 +48,15 @@ class PySparkSession:
         try:
             return PySparkResult(self._sessions[0].sql(ast.sql()), self._source)
         except MemoryError as error:
-            raise EngineMemoryError(
-                f"Could not execute metric in Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).memory(error)
         except Py4JJavaError as error:
-            if self._java(error.java_exception):
-                raise EngineMemoryError(
-                    f"Could not execute metric in Spark session for {self._source}"
-                ) from error
-            raise EngineError(
-                f"Could not execute metric in Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).java(error)
         except CapturedUnknownException as error:
-            if self._unknown(error):
-                raise EngineMemoryError(
-                    f"Could not execute metric in Spark session for {self._source}"
-                ) from error
-            raise EngineError(
-                f"Could not execute metric in Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).captured(error)
         except PySparkUnknownException as error:
-            if error.message.partition(":")[0] == self._JAVA_MEMORY:
-                raise EngineMemoryError(
-                    f"Could not execute metric in Spark session for {self._source}"
-                ) from error
-            raise EngineError(
-                f"Could not execute metric in Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).unknown(error)
         except (PySparkException, Py4JError) as error:
-            raise EngineError(
-                f"Could not execute metric in Spark session for {self._source}"
-            ) from error
-
-    def _java(self, error: JavaObject) -> bool:
-        current = error
-        while current is not None:
-            if current.getClass().getName() == self._JAVA_MEMORY:
-                return True
-            current = current.getCause()
-        return False
-
-    def _unknown(self, error: CapturedException) -> bool:
-        current = error
-        while current is not None:
-            if current.desc.partition(":")[0] == self._JAVA_MEMORY:
-                return True
-            current = current.cause
-        return False
+            PySparkErrors(self._source).execute(error)
 
     def close(self) -> None:
         if not self._sessions:
@@ -116,6 +66,4 @@ class PySparkSession:
             session.stop()
         except (PySparkException, Py4JError) as error:
             self._sessions.append(session)
-            raise EngineError(
-                f"Could not close Spark session for {self._source}"
-            ) from error
+            PySparkErrors(self._source).close(error)

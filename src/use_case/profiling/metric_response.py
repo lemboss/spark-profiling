@@ -3,7 +3,8 @@
 from typing import final
 
 from domain.metrics.metric import Metric
-from domain.table_sample_percent import TableSamplePercent
+from domain.partitions.partition import Partition
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from immutable import immutable
 
 
@@ -15,7 +16,7 @@ class MetricResponse:
     _metric: Metric
     _columns: tuple[str, ...]
     _rows: tuple[tuple[object, ...], ...]
-    _selection: tuple[str, ...] | TableSamplePercent
+    _selection: Partition | TableSamplePercent
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_columns", tuple(self._columns))
@@ -30,5 +31,5 @@ class MetricResponse:
             raise ValueError("Metric response is not scalar")
         return self._rows[0][0]
 
-    def selection(self) -> tuple[str, ...] | TableSamplePercent:
+    def selection(self) -> Partition | TableSamplePercent:
         return self._selection

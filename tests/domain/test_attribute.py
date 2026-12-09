@@ -3,6 +3,8 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from domain.attribute import Attribute, AttributeMetadata
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
 
@@ -13,7 +15,7 @@ def attribute(name: str, data_type: str, is_pk: bool, is_system: bool) -> Attrib
         SqlIdentifier("sales"),
         SqlIdentifier("orders"),
         (identifier,),
-        (),
+        Partitions((), ExplicitPartitionValue("unused")),
     )
     return Attribute(
         table,

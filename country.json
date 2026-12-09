@@ -1,7 +1,7 @@
 {
     "tables": [
         {
-            "schema": "",
+            "schema": "default",
             "table": "com_sbt_bm_ucp_common_model_dictionary_Country",
             "columns": [
                 {

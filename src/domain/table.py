@@ -2,6 +2,7 @@
 
 from typing import final
 
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from immutable import immutable
 
@@ -14,7 +15,7 @@ class Table:
     schema: SqlIdentifier
     name: SqlIdentifier
     attributes: tuple[SqlIdentifier, ...]
-    partitions: tuple[SqlIdentifier, ...]
+    partitions: Partitions
 
     def sql(self) -> str:
         return f"{self.schema.sql()}.{self.name.sql()}"

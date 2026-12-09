@@ -2,8 +2,8 @@ import pytest
 from sqlglot import parse_one
 
 from domain.ast import SparkAST
-from domain.table_sample_patch import TableSamplePatch
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_patch import TableSamplePatch
+from domain.tablesample.table_sample_percent import TableSamplePercent
 
 
 def test_table_sample_patch_samples_the_source_table_and_preserves_input():

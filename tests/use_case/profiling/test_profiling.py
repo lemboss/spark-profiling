@@ -6,10 +6,14 @@ from sqlglot import parse_one
 
 from domain.ast import AST, SparkAST
 from domain.metrics.metric import Metric
+from domain.partitions.partition import Partition
+from domain.partitions.partition_value import ExplicitPartitionValue
+from domain.partitions.partitions import Partitions
 from domain.sql_identifier import SqlIdentifier
 from domain.table import Table
-from domain.table_sample_percent import TableSamplePercent
+from domain.tablesample.table_sample_percent import TableSamplePercent
 from use_case.profiling import Profiling, ProfilingError, SequentialProfiling
+from use_case.profiling.cache_layout import CacheLayout
 from use_case.profiling.engine import EngineError, EngineMemoryError
 from use_case.profiling.metric_response import MetricResponse
 from use_case.profiling.query_result import QueryResultProtocol
@@ -98,9 +102,23 @@ class BrokenMetric:
         raise self._error
 
 
-def table(name: str) -> Table:
+@final
+class FailedValue:
+    """Запрещает вычисление значения партиции."""
+
+    def value(self) -> str:
+        raise AssertionError("Partition value was evaluated")
+
+
+def table(name: str, partitions: tuple[str, ...] = ()) -> Table:
     return Table(
-        SqlIdentifier("sales"), SqlIdentifier(name), (SqlIdentifier("id"),), ()
+        SqlIdentifier("sales"),
+        SqlIdentifier(name),
+        (SqlIdentifier("id"),),
+        Partitions(
+            tuple(SqlIdentifier(column) for column in partitions),
+            ExplicitPartitionValue("2024-01-02"),
+        ),
     )
 
 
@@ -195,18 +213,19 @@ def test_execute_uses_passed_response_class():
             metric: Metric,
             columns: tuple[str, ...],
             rows: tuple[tuple[object, ...], ...],
-            selection: tuple[str, ...] | TableSamplePercent,
+            selection: Partition | TableSamplePercent,
         ) -> None:
             events.append(f"response:{metric!r}:{columns}:{rows}:{selection!r}")
 
     metric = ProbeMetric("metric", True, events)
     target = SequentialProfiling(Session(events, {}), CapturedResponse)
-    selection = ("day",)
+    selection = Partition(SqlIdentifier("business_day"), "2024-01-02")
     response = target.execute(metric, metric.ast(), selection)
 
     assert (
         type(response) is CapturedResponse
-        and events[-1] == "response:metric:('value',):((7,),):('day',)"
+        and events[-1]
+        == "response:metric:('value',):((7,),):Partition(_column=SqlIdentifier(text='business_day'), _value='2024-01-02')"
     ), "execute ignored the passed response class"
 
 
@@ -242,6 +261,22 @@ def test_cache_executes_layout_ast():
         and "TABLESAMPLE (1 PERCENT)" in events[0]
         and selection.value() == 1.0
     ), "cache did not sample and return its selection"
+
+
+def test_cache_does_not_evaluate_partition_value_without_columns():
+    events: list[str] = []
+    source = Table(
+        SqlIdentifier("sales"),
+        SqlIdentifier("orders"),
+        (SqlIdentifier("id"),),
+        Partitions((), FailedValue()),
+    )
+
+    selection = profiling(events, {}).cache(CacheLayout(source, SqlIdentifier("cache")))
+
+    assert (
+        selection.value() == 1.0 and "TABLESAMPLE (1 PERCENT)" in events[0]
+    ), "cache evaluated an unused partition value"
 
 
 def test_cache_halves_sample_after_memory_errors_and_cleans_failed_layouts():
@@ -380,3 +415,30 @@ def test_empty_layouts_still_close_session():
     profiling(events, {}).result((), ())
 
     assert events == ["close"], "empty layout cleanup did not close session"
+
+
+def test_cache_filters_partition_and_returns_selection():
+    events: list[str] = []
+    target = profiling(events, {})
+    layout = target.layouts((table("orders", ("business_day",)),))[0]
+
+    selection = target.cache(layout)
+
+    assert (
+        selection == Partition(SqlIdentifier("business_day"), "2024-01-02")
+        and "WHERE\n  business_day = '2024-01-02'" in events[0]
+    ), "cache did not filter and return its selected partition"
+
+
+def test_partition_cache_does_not_retry_memory_errors_with_table_sample():
+    events: list[str] = []
+    error = EngineMemoryError("out of memory")
+    target = profiling(events, {"CACHE": [error]})
+    layout = target.layouts((table("orders", ("business_day",)),))[0]
+
+    with pytest.raises(EngineMemoryError) as raised:
+        target.cache(layout)
+
+    assert (
+        raised.value is error and len(events) == 1 and "TABLESAMPLE" not in events[0]
+    ), "partition cache retried with a sample"
